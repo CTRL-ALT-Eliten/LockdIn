@@ -1,0 +1,10 @@
+galaxy_info:
+  role_name: lockdin_door
+  author: LockdIn
+  license: MIT
+  description: Doer-klient (Raspberry Pi 5) til LockdIn adgangskontrol
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions: [bookworm]
+dependencies: []

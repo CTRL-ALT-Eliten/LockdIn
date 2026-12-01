@@ -1,0 +1,121 @@
+- name: Stop hvis placeholders ikke er udfyldt
+  ansible.builtin.assert:
+    that:
+      - mqtt_host is defined and 'CHANGE_ME' not in mqtt_host
+      - mqtt_username is defined and mqtt_username | length > 0
+      - mqtt_password is defined and 'CHANGE_ME' not in mqtt_password
+      - mqtt_password | length >= 8
+      - door_device_id is match('^[a-z0-9-]+$')
+    fail_msg: >-
+      Udfyld mqtt_host (inventory/group_vars/all.yml) og vault_mqtt_password
+      (vault.yml). device_id maa kun indeholde a-z, 0-9 og '-'.
+    quiet: true
+  no_log: true
+
+- name: Stop hvis CA-certifikatet ikke er hentet
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.fileglob', mqtt_ca_src) | length > 0
+    fail_msg: "Mangler {{ mqtt_ca_src }}. Koer: ansible-playbook fetch_ca.yml"
+    quiet: true
+
+- name: Hardware (SPI og kamera)
+  ansible.builtin.import_tasks: hardware.yml
+
+- name: Installer pakker
+  ansible.builtin.apt:
+    name: "{{ door_apt_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Systembruger til doer-servicen
+  ansible.builtin.user:
+    name: "{{ door_user }}"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    groups: [gpio, spi, video]
+    append: true
+
+- name: Mapper
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ door_app_dir }}", group: root, mode: "0755" }
+    - { path: "{{ door_conf_dir }}", group: "{{ door_user }}", mode: "0750" }
+
+- name: Python-venv med adgang til apt-pakkerne (picamera2, gpiozero, paho)
+  ansible.builtin.command:
+    cmd: python3 -m venv --system-site-packages {{ door_venv }}
+    creates: "{{ door_venv }}/bin/python"
+
+- name: Pip-pakker i venv
+  ansible.builtin.pip:
+    name: "{{ door_pip_packages }}"
+    virtualenv: "{{ door_venv }}"
+    extra_args: --no-deps --disable-pip-version-check
+  notify: Genstart doer-service
+
+- name: Doer-script
+  ansible.builtin.copy:
+    src: door.py
+    dest: "{{ door_app_dir }}/door.py"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Genstart doer-service
+
+- name: CA-certifikat fra brokeren
+  ansible.builtin.copy:
+    src: "{{ mqtt_ca_src }}"
+    dest: "{{ door_conf_dir }}/mqtt-ca.crt"
+    owner: root
+    group: "{{ door_user }}"
+    mode: "0644"
+  notify: Genstart doer-service
+
+- name: Doer-konfiguration (indeholder MQTT-password)
+  ansible.builtin.template:
+    src: door.json.j2
+    dest: "{{ door_conf_dir }}/door.json"
+    owner: root
+    group: "{{ door_user }}"
+    mode: "0640"
+  no_log: true
+  notify: Genstart doer-service
+
+- name: Systemd-unit
+  ansible.builtin.template:
+    src: lockdin-door.service.j2
+    dest: /etc/systemd/system/lockdin-door.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Genstart doer-service
+
+- name: Aktivér og start doer-service
+  ansible.builtin.systemd_service:
+    name: lockdin-door
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Koer handlers nu (genstart foer forbindelsestest)
+  ansible.builtin.meta: flush_handlers
+
+- name: Forbindelsestest mod brokeren (TLS + login)
+  ansible.builtin.command:
+    cmd: "{{ door_venv }}/bin/python {{ door_app_dir }}/door.py --config {{ door_conf_dir }}/door.json --check"
+  become: true
+  become_user: "{{ door_user }}"
+  changed_when: false
+  register: door_check
+  failed_when: door_check.rc != 0
+
+- name: Resultat af forbindelsestest
+  ansible.builtin.debug:
+    msg: "{{ door_check.stdout_lines }}"

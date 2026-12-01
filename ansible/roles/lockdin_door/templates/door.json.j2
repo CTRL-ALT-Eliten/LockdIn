@@ -1,0 +1,30 @@
+{{ {
+  "device_id": door_device_id,
+  "mqtt": {
+    "host": mqtt_host,
+    "port": mqtt_port | int,
+    "username": mqtt_username,
+    "password": mqtt_password,
+    "ca_file": door_conf_dir ~ "/mqtt-ca.crt",
+    "topic_prefix": mqtt_topic_prefix,
+    "keepalive": mqtt_keepalive | int
+  },
+  "behaviour": {
+    "response_timeout": door_response_timeout,
+    "pin_timeout": door_pin_timeout,
+    "card_cooldown": door_card_cooldown,
+    "pin_fallback_reasons": door_pin_fallback_reasons
+  },
+  "hardware": {
+    "simulate": door_simulate | bool,
+    "relay_pin": door_relay_pin | int,
+    "relay_active_high": door_relay_active_high | bool,
+    "rfid_rst_pin_board": door_rfid_rst_pin_board | int,
+    "keypad_rows": door_keypad_rows,
+    "keypad_cols": door_keypad_cols,
+    "keypad_keys": door_keypad_keys,
+    "camera_width": door_camera_width | int,
+    "camera_height": door_camera_height | int,
+    "jpeg_quality": door_jpeg_quality | int
+  }
+} | to_nice_json }}

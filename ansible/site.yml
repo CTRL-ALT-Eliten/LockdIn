@@ -1,0 +1,8 @@
+# Rul doer-klienten ud paa alle Pi'er:
+#   ansible-playbook site.yml --ask-vault-pass
+# Kun en doer:
+#   ansible-playbook site.yml --ask-vault-pass --limit door-hoveddoer
+- name: LockdIn doer-enheder
+  hosts: doors
+  roles:
+    - lockdin_door

@@ -1,0 +1,5 @@
+# Vault-password maa aldrig i git
+.vault_pass*
+# CA-certifikatet hentes fra VM'en med fetch_ca.yml og skifter, hvis VM'en genskabes
+files/mqtt-ca.crt
+*.retry

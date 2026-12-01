@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[Unit]
+Description=LockdIn doer-klient ({{ door_device_id }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ door_user }}
+Group={{ door_user }}
+SupplementaryGroups=gpio spi video
+ExecStart={{ door_venv }}/bin/python {{ door_app_dir }}/door.py --config {{ door_conf_dir }}/door.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# /dev/gpiochip*, /dev/spidev*, /dev/video* og /dev/media* skal kunne aabnes,
+# saa PrivateDevices maa IKKE slaas til.
+
+[Install]
+WantedBy=multi-user.target

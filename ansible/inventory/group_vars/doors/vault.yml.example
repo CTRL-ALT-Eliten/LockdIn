@@ -1,0 +1,8 @@
+# Kopiér til vault.yml i samme mappe og KRYPTER den:
+#   cp vault.yml.example vault.yml
+#   ansible-vault encrypt vault.yml
+# Tjek foer commit:  head -1 vault.yml   ->  $ANSIBLE_VAULT;1.1;AES256
+#
+# Faelles doer-password = var.mqtt_password i terraform.tfvars.
+# Naar I har en bruger pr. doer, flyttes dette til host_vars/<doer>/vault.yml.
+vault_mqtt_password: CHANGE_ME

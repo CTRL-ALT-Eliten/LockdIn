@@ -1,0 +1,5 @@
+# Faelles for alle doere. Vaerdierne kommer fra Terraform:
+#   terraform output -raw mqtt_host
+mqtt_host: lockdin-zealand.swedencentral.cloudapp.azure.com   # Azure DNS-navn (dns_label) - foelger med, naar IP'en skifter
+mqtt_port: 8883                      # kun TLS - NSG aabner ikke 1883
+mqtt_topic_prefix: iot/door          # TOPIC_PREFIX i access_service.py

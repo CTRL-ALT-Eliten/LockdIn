@@ -1,0 +1,9 @@
+# Doer-specifikke vaerdier for door-oekonomi.
+# device_id = inventory-navnet (door-oekonomi). Det skal findes i doors-tabellen.
+
+# Naar brokeren har en bruger pr. doer (anbefalet), aktivér linjen herunder
+# og laeg vault_mqtt_password i host_vars/door-oekonomi/vault.yml (krypteret).
+# mqtt_username: door-oekonomi
+
+# Afvigende ledninger paa netop denne doer, fx:
+# door_relay_pin: 27

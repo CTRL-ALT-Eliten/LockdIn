@@ -1,0 +1,60 @@
+# --- Identitet / broker (saettes i inventory) -----------------------------
+door_device_id: "{{ inventory_hostname }}"
+# mqtt_host, mqtt_port, mqtt_username, mqtt_password: se inventory/
+mqtt_topic_prefix: iot/door
+mqtt_keepalive: 30
+mqtt_ca_src: "{{ playbook_dir }}/files/mqtt-ca.crt"
+
+# --- Stier ------------------------------------------------------------------
+door_user: lockdin
+door_app_dir: /opt/lockdin-door
+door_venv: "{{ door_app_dir }}/venv"
+door_conf_dir: /etc/lockdin
+door_boot_config: /boot/firmware/config.txt   # Bookworm/Pi 5. Aeldre OS: /boot/config.txt
+
+# --- Adfaerd ----------------------------------------------------------------
+door_response_timeout: 10        # sek. uden svar -> afvis (fail closed)
+door_pin_timeout: 15             # sek. til at taste PIN, afsluttes med '#'
+door_card_cooldown: 3            # sek. foer samme kort laeses igen
+# Svar fra serveren, hvor doeren tilbyder PIN i stedet for ansigt
+door_pin_fallback_reasons:
+  - face_opt_out
+  - no_face_enrolled
+  - no_face_detected
+  - face_mismatch
+  - bad_image
+
+# --- Hardware (BCM-numre, undtagen RFID RST) -----------------------------------
+door_simulate: false
+door_relay_pin: 17
+door_relay_active_high: true     # false hvis relae-modulet er "active low"
+door_rfid_rst_pin_board: 22      # mfrc522-biblioteket bruger BOARD-nummer til RST
+door_keypad_rows: [5, 6, 13, 19]
+door_keypad_cols: [12, 16, 20, 21]
+door_keypad_keys:
+  - ["1", "2", "3", "A"]
+  - ["4", "5", "6", "B"]
+  - ["7", "8", "9", "C"]
+  - ["*", "0", "#", "D"]
+door_camera_width: 640
+door_camera_height: 480
+door_jpeg_quality: 80
+
+# Genstart Pi'en automatisk, hvis SPI/kamera aendres i config.txt
+door_allow_reboot: true
+
+# --- Pakker -------------------------------------------------------------------
+# picamera2/libcamera SKAL komme fra apt paa Raspberry Pi OS - derfor venv
+# med --system-site-packages. RPi.GPIO virker ikke paa Pi 5; python3-rpi-lgpio
+# er en drop-in med samme API, som mfrc522-biblioteket kan bruge.
+door_apt_packages:
+  - python3-venv
+  - python3-paho-mqtt
+  - python3-picamera2
+  - python3-gpiozero
+  - python3-lgpio
+  - python3-rpi-lgpio
+  - python3-spidev
+  - mosquitto-clients
+door_pip_packages:
+  - mfrc522==0.0.7

@@ -1,0 +1,36 @@
+# Henter brokerens CA-certifikat fra VM'en til files/mqtt-ca.crt.
+# Laeses fra /etc/mosquitto/certs/ca.crt med sudo, saa enhver bruger med
+# sudo paa VM'en kan koere den (ikke kun admin_username).
+# Koer igen, hvis VM'en er genskabt (saa er CA'en ny):
+#   ansible-playbook fetch_ca.yml
+- name: Hent MQTT CA-certifikat fra VM'en
+  hosts: lockdin_vm
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Hent mqtt-ca.crt
+      ansible.builtin.fetch:
+        src: /etc/mosquitto/certs/ca.crt
+        dest: "{{ playbook_dir }}/files/mqtt-ca.crt"
+        flat: true
+
+    - name: Vis certifikatets fingerprint (sammenlign med VM'en ved tvivl)
+      ansible.builtin.command:
+        argv:   # argv i stedet for cmd: stien indeholder mellemrum ("3. Semester")
+          - openssl
+          - x509
+          - -in
+          - "{{ playbook_dir }}/files/mqtt-ca.crt"
+          - -noout
+          - -subject
+          - -enddate
+          - -fingerprint
+          - -sha256
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: ca_info
+
+    - name: Certifikat
+      ansible.builtin.debug:
+        msg: "{{ ca_info.stdout_lines }}"

@@ -1,0 +1,12 @@
+# --- MQTT-login -----------------------------------------------------------
+# Lige nu har Terraform kun EN doer-bruger (var.mqtt_username = iot_device),
+# som alle doere deler. Saet mqtt_username pr. doer i host_vars, naar
+# brokeren har en bruger pr. doer (se README, "Per-doer MQTT-login").
+mqtt_username: iot
+mqtt_password: "{{ vault_mqtt_password }}"
+
+# --- Hardware --------------------------------------------------------------
+# Standardvaerdierne (pins osv.) staar i roles/lockdin_door/defaults/main.yml.
+# Overskriv dem her for alle doere, eller i host_vars for en enkelt doer.
+# door_simulate: true        # koer uden hardware (tastatur + billedfil)
+# door_relay_pin: 17

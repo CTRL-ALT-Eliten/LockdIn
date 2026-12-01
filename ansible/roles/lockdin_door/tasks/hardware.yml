@@ -1,0 +1,30 @@
+# Pi 5 / Bookworm: config.txt ligger i /boot/firmware/. camera_auto_detect=1
+# er standard, men saettes eksplicit, saa playbooken dokumenterer kravet.
+- name: Aktivér SPI (RFID) og kamera i config.txt
+  ansible.builtin.lineinfile:
+    path: "{{ door_boot_config }}"
+    regexp: "^#?\\s*{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    insertafter: '^\[all\]'
+  loop:
+    - { key: dtparam=spi, value: "on" }
+    - { key: camera_auto_detect, value: "1" }
+  register: door_boot_cfg
+  when: not door_simulate
+
+- name: Genstart hvis config.txt er aendret
+  ansible.builtin.reboot:
+    msg: "LockdIn: SPI/kamera aktiveret"
+    reboot_timeout: 300
+  when:
+    - not door_simulate
+    - door_boot_cfg is changed
+    - door_allow_reboot | bool
+
+- name: Advar hvis genstart er slaaet fra
+  ansible.builtin.debug:
+    msg: "config.txt er aendret - genstart Pi'en manuelt, foer RFID/kamera virker."
+  when:
+    - not door_simulate
+    - door_boot_cfg is changed
+    - not (door_allow_reboot | bool)

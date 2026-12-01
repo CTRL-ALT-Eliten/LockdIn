@@ -1,0 +1,9 @@
+# Doer-specifikke vaerdier for door-hoveddoer.
+# device_id = inventory-navnet (door-hoveddoer). Det skal findes i doors-tabellen.
+
+# Naar brokeren har en bruger pr. doer (anbefalet), aktivér linjen herunder
+# og laeg vault_mqtt_password i host_vars/door-hoveddoer/vault.yml (krypteret).
+# mqtt_username: door-hoveddoer
+
+# Afvigende ledninger paa netop denne doer, fx:
+# door_relay_pin: 27
