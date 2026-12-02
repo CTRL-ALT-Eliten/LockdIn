@@ -9,8 +9,8 @@ serveren. Ingen svar = ingen adgang (fail closed).
 
 En Pi kan betjene flere doere ("doors" i config). I PoC'en har Pi'en een
 RFID-laeser, et numpad og et kamera, og hver doer illustreres af en LED:
-  A + kort  -> hoveddoeren (groen LED)
-  B + kort  -> oekonomi (roed LED)
+  A + kort  -> hoveddoeren
+  B + kort  -> oekonomi
   kort alene -> den foerste doer i listen
 Hver doer har sin egen MQTT-forbindelse (eget device_id, status og LWT),
 saa serveren ser dem som to selvstaendige doere.
@@ -21,8 +21,10 @@ MQTT-emner (skal matche services/access_service/access_service.py):
   <prefix>/<device_id>/status    Pi -> service   {"online": bool} (retained + LWT)
   <prefix>/<device_id>/command   service -> Pi   {"action":"open", "open_seconds": 5}
 
-LED-signaler: lyser konstant = aaben, 1 kort blink = doer valgt,
-3 hurtige blink = afvist / intet svar.
+LED'er: med "led_green_pin"/"led_red_pin" i hardware er der to faelles
+status-LED'er for alle doere: GROEN lyser = doeren er aaben, ROED lyser =
+adgang naegtet. Hvilken doer staar paa OLED'en. Uden dem har hver doer sin
+egen LED/relae (led_pin): konstant = aaben, 3 hurtige blink = afvist.
 
 Brug:
   door.py --config /etc/lockdin/door.json           normal drift (systemd)
@@ -493,18 +495,20 @@ def door_list(cfg):
     """[{"device_id", "key", "led_pin", "name"}]. Uden "doors" = een doer (gammelt format)."""
     doors = cfg.get("doors") or [{"device_id": cfg["device_id"], "key": "A",
                                   "led_pin": cfg["hardware"]["relay_pin"]}]
+    fallback = cfg["hardware"].get("relay_pin")
     return [{"device_id": d["device_id"], "key": str(d["key"]).upper(),
-             "led_pin": int(d["led_pin"]), "name": d.get("name") or d["device_id"]}
+             "led_pin": d.get("led_pin", fallback), "name": d.get("name") or d["device_id"]}
             for d in doors]
 
 
 class Controller:
-    def __init__(self, cfg, links, rfid, keypad, camera, display=None):
+    def __init__(self, cfg, links, rfid, keypad, camera, display=None, deny_led=None):
         self.beh = cfg["behaviour"]
         self.links = links                       # key ("A"/"B") -> DoorLink
         self.default_key = next(iter(links))
         self.rfid, self.keypad, self.camera = rfid, keypad, camera
         self.display = display or Display({})
+        self.deny_led = deny_led                 # faelles roed LED (None = blink doerens LED)
         self.display.idle_lines = self._idle_lines
         self._stop = threading.Event()
 
@@ -517,7 +521,10 @@ class Controller:
 
     def _deny(self, link, reason):
         log.info("[%s] AFVIST: %s", link.device_id, reason)
-        link.relay.blink(3)
+        if self.deny_led:
+            self.deny_led.open_for(self.beh.get("deny_seconds", 3))
+        else:
+            link.relay.blink(3)
         self.display.show("ADGANG NÆGTET", link.name, REASON_TEXT.get(reason, reason or ""),
                           hold=4, invert=True)
 
@@ -536,7 +543,8 @@ class Controller:
 
         if reply and not reply["granted"] and reply.get("reason") in self.beh["pin_fallback_reasons"]:
             log.info("[%s] Ansigt afvist (%s) - beder om PIN", link.device_id, reply["reason"])
-            link.relay.blink(2, on=0.4, off=0.2)     # "tast PIN"
+            if not self.deny_led:
+                link.relay.blink(2, on=0.4, off=0.2)     # "tast PIN" (OLED viser det ellers)
             why = REASON_TEXT.get(reply["reason"], reply["reason"])
             show_pin = lambda n: self.display.show(link.name, why, "PIN: " + "*" * n + "  (#=OK)")
             show_pin(0)
@@ -554,6 +562,8 @@ class Controller:
         elif reply["granted"]:
             seconds = int(reply.get("open_seconds") or 5)
             log.info("[%s] AABEN for %s i %s s", link.device_id, reply.get("user"), seconds)
+            if self.deny_led:
+                self.deny_led.close()
             link.relay.open_for(seconds)
             self.display.show("ADGANG GODKENDT", link.name, reply.get("user") or "", hold=seconds)
         else:
@@ -572,7 +582,8 @@ class Controller:
             if key in self.links:
                 selected, selected_until = key, now + select_timeout
                 log.info("Doer valgt: %s (%s)", key, self.links[key].device_id)
-                self.links[key].relay.blink(1)
+                if not self.deny_led:
+                    self.links[key].relay.blink(1)
                 self.display.show(f"{key}: {self.links[key].name}", "Scan kort", hold=select_timeout)
             elif selected != self.default_key and now > selected_until:
                 selected = self.default_key
@@ -599,16 +610,27 @@ class Controller:
             link.stop()
 
 
-def build_links(cfg, simulate, check_only=False, display=None):
+def build_status_leds(hw, simulate):
+    """Faelles groen (aaben) og roed (naegtet) LED. (None, None) hvis ikke sat op."""
+    if hw.get("led_green_pin") is None or hw.get("led_red_pin") is None:
+        return None, None
+    if simulate:
+        return SimulatedRelay("GROEN"), SimulatedRelay("ROED")
+    return Relay(int(hw["led_green_pin"])), Relay(int(hw["led_red_pin"]))
+
+
+def build_links(cfg, simulate, check_only=False, display=None, green=None):
     hw = cfg["hardware"]
     links = {}
     for d in door_list(cfg):
         if check_only:
             relay = None
+        elif green:
+            relay = green                       # alle doere deler den groenne LED
         elif simulate:
             relay = SimulatedRelay(d["device_id"])
         else:
-            relay = Relay(d["led_pin"], hw.get("relay_active_high", True))
+            relay = Relay(int(d["led_pin"]), hw.get("relay_active_high", True))
         links[d["key"]] = DoorLink(cfg, d["device_id"], relay, check_only=check_only,
                                    name=d["name"], display=display)
     return links
@@ -700,8 +722,9 @@ def main():
         rfid, keypad, camera = RfidReader(hw), Keypad(hw), Camera(hw)
 
     display = Display(hw)
-    links = build_links(cfg, simulate, display=display)
-    ctl = Controller(cfg, links, rfid, keypad, camera, display)
+    green, red = build_status_leds(hw, simulate)
+    links = build_links(cfg, simulate, display=display, green=green)
+    ctl = Controller(cfg, links, rfid, keypad, camera, display, deny_led=red)
     signal.signal(signal.SIGTERM, lambda *_: (ctl.stop(), sys.exit(0)))
     try:
         ctl.run()

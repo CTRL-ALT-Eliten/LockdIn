@@ -22,6 +22,7 @@ door_boot_config: /boot/firmware/config.txt   # Bookworm/Pi 5. Aeldre OS: /boot/
 door_response_timeout: 10        # sek. uden svar -> afvis (fail closed)
 door_pin_timeout: 15             # sek. til at taste PIN, afsluttes med '#'
 door_card_cooldown: 3            # sek. foer samme kort laeses igen
+door_deny_seconds: 3            # sek. den roede LED lyser ved afvisning
 door_select_timeout: 10          # sek. et A/B-valg gaelder, foer der skiftes tilbage til foerste doer
 # Svar fra serveren, hvor doeren tilbyder PIN i stedet for ansigt
 door_pin_fallback_reasons:
@@ -38,6 +39,10 @@ door_simulate: false
 # Med et rigtigt relae-modul: ofte active-low -> saet door_relay_active_high: false.
 door_relay_pin: 17
 door_relay_active_high: true
+# Faelles status-LED'er for alle doere paa Pi'en (BCM). Saettes begge, bruges
+# de i stedet for led_pin pr. doer: groen = aaben, roed = adgang naegtet.
+door_led_green_pin: null
+door_led_red_pin: null
 door_rfid_rst_pin_board: 22      # mfrc522-biblioteket bruger BOARD-nummer til RST
 door_keypad_rows: [5, 6, 13, 19]
 door_keypad_cols: [12, 16, 20, 21]

@@ -15,12 +15,15 @@
     "pin_timeout": door_pin_timeout,
     "card_cooldown": door_card_cooldown,
     "select_timeout": door_select_timeout,
+    "deny_seconds": door_deny_seconds,
     "pin_fallback_reasons": door_pin_fallback_reasons
   },
   "hardware": {
     "simulate": door_simulate | bool,
     "relay_pin": door_relay_pin | int,
     "relay_active_high": door_relay_active_high | bool,
+    "led_green_pin": door_led_green_pin,
+    "led_red_pin": door_led_red_pin,
     "rfid_rst_pin_board": door_rfid_rst_pin_board | int,
     "keypad_rows": door_keypad_rows,
     "keypad_cols": door_keypad_cols,

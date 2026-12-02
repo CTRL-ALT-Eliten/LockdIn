@@ -97,11 +97,11 @@ offline, skal ikke leveres og åbne døren timer senere.
 ## PoC: to døre på én Pi (A/B + LED)
 
 I demoen betjener én Pi begge døre (`door_doors` i `host_vars/door-hoveddoer/vars.yml`).
-Låsene er illustreret med LED'er: grøn (GPIO23) = hoveddør, rød (GPIO24) = økonomi.
+Låsene er illustreret med to fælles status-LED'er: **grøn (GPIO23) = døren er åben**,
+**rød (GPIO24) = adgang nægtet**, uanset dør. OLED'en viser, hvilken dør det gælder.
 
-- Tast **A** eller **B** på numpad'en (LED'en blinker 1 gang), og hold kortet op inden for 10 s.
+- Tast **A** (hoveddør) eller **B** (økonomi), og hold kortet op inden for 10 s.
   Uden valg bruges hoveddøren (A).
-- LED lyser konstant = åben, 2 lange blink = tast PIN, 3 hurtige blink = afvist.
 - Hver dør har sin egen MQTT-forbindelse, så serveren ser to selvstændige døre.
 
 OLED-skærmen (128×64, I2C) viser dørvalg, "Kig i kameraet", PIN-felt, ADGANG GODKENDT/NÆGTET

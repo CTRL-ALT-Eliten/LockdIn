@@ -8,9 +8,13 @@
 # Afvigende ledninger paa netop denne doer, fx:
 # door_relay_pin: 27
 
-# PoC: denne Pi betjener BEGGE doere. Een RFID-laeser/numpad/kamera,
-# en LED pr. doer. Tast A eller B paa numpad'en og hold kortet op.
+# PoC: denne Pi betjener BEGGE doere. Een RFID-laeser/numpad/kamera/OLED.
+# Tast A eller B paa numpad'en og hold kortet op. OLED'en viser hvilken doer.
 # (door-oekonomi i hosts.yml skal derfor forblive udkommenteret.)
 door_doors:
-  - { device_id: door-hoveddoer, key: A, led_pin: 23, name: "Hoveddør" }   # groen LED
-  - { device_id: door-oekonomi,  key: B, led_pin: 24, name: "Økonomi" }    # roed LED
+  - { device_id: door-hoveddoer, key: A, name: "Hoveddør" }
+  - { device_id: door-oekonomi,  key: B, name: "Økonomi" }
+
+# Faelles status-LED'er for begge doere: groen = aaben, roed = adgang naegtet
+door_led_green_pin: 23
+door_led_red_pin: 24
