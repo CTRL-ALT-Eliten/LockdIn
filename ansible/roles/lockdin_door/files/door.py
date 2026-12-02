@@ -146,8 +146,9 @@ class Keypad:
         self._last = key
         return new
 
-    def read_pin(self, timeout):
-        """Tast cifre, afslut med '#'. '*' sletter. None ved timeout."""
+    def read_pin(self, timeout, on_change=None):
+        """Tast cifre, afslut med '#'. '*' sletter. None ved timeout.
+        on_change(antal_cifre) kaldes ved hver aendring (til skaermen)."""
         digits, deadline = "", time.monotonic() + timeout
         while time.monotonic() < deadline:
             key = self.poll_key()
@@ -157,6 +158,10 @@ class Keypad:
                 digits = ""
             elif key and key.isdigit() and len(digits) < 12:
                 digits += key
+            else:
+                key = None
+            if key and on_change:
+                on_change(len(digits))
             time.sleep(0.03)
         return None
 
@@ -177,6 +182,123 @@ class Camera:
             buf = io.BytesIO()
             self._cam.capture_file(buf, format="jpeg")
             return buf.getvalue()
+
+
+REASON_TEXT = {
+    "unknown_card": "Ukendt kort",
+    "inactive": "Konto inaktiv",
+    "expired": "Adgang udløbet",
+    "locked": "Konto låst",
+    "face_opt_out": "Brug PIN",
+    "no_face_enrolled": "Intet ansigt gemt",
+    "no_face_detected": "Intet ansigt set",
+    "bad_image": "Billedfejl",
+    "face_mismatch": "Ansigt ikke genkendt",
+    "no_pin": "Ingen PIN oprettet",
+    "wrong_pin": "Forkert PIN",
+    "no_permission": "Ingen adgang",
+    "bad_request": "Ugyldig anmodning",
+    "unknown_door": "Ukendt dør",
+    "timeout": "Intet svar fra server",
+    "offline": "Ingen forbindelse",
+    "no_pin_entered": "Ingen PIN tastet",
+}
+
+
+class Display:
+    """OLED (SSD1306/SH1106, 128x64, I2C). Fejler skaermen, koerer doeren videre uden."""
+
+    def __init__(self, hw):
+        cfg = hw.get("display") or {}
+        self._dev = None
+        self._lock = threading.Lock()
+        self._timer = None
+        self.idle_lines = lambda: ("LockdIn", "Tryk A/B", "og scan kort")
+        self._last_idle = None
+        self._showing_idle = False
+        if not cfg.get("enabled"):
+            return
+        try:
+            from luma.core.interface.serial import i2c
+            from luma.oled.device import sh1106, ssd1306
+            from PIL import ImageFont
+            driver = {"ssd1306": ssd1306, "sh1106": sh1106}[cfg.get("driver", "ssd1306")]
+            serial = i2c(port=int(cfg.get("i2c_port", 1)), address=int(cfg.get("address", 0x3C)))
+            self._dev = driver(serial, rotate=int(cfg.get("rotate", 0)))
+            font = "/usr/share/fonts/truetype/dejavu/DejaVuSans"
+            try:
+                # Overskriften faar den stoerste skrift, der kan vaere paa een linje
+                self._bigs = [ImageFont.truetype(font + "-Bold.ttf", n) for n in (14, 13, 12, 11, 10)]
+                self._small = ImageFont.truetype(font + ".ttf", 12)
+            except OSError:
+                self._small = ImageFont.load_default()
+                self._bigs = [self._small]
+            log.info("OLED fundet (%s paa 0x%02X)", cfg.get("driver", "ssd1306"), int(cfg.get("address", 0x3C)))
+        except Exception as e:
+            log.warning("OLED ikke tilgaengelig (%s) - fortsaetter uden skaerm", e)
+            self._dev = None
+
+    def _fit(self, text, font):
+        while text and self._dev.width - 2 < font.getlength(text):
+            text = text[:-1]
+        return text
+
+    def _draw(self, lines, invert):
+        if not self._dev:
+            return
+        from luma.core.render import canvas
+        try:
+            with canvas(self._dev) as draw:
+                fg = "black" if invert else "white"
+                if invert:
+                    draw.rectangle(self._dev.bounding_box, fill="white")
+                for i, text in enumerate(lines[:3]):
+                    font = self._small
+                    if i == 0:
+                        font = next((f for f in self._bigs if f.getlength(str(text)) <= self._dev.width - 2),
+                                    self._bigs[-1])
+                    draw.text((1, [0, 24, 44][i]), self._fit(str(text or ""), font), font=font, fill=fg)
+                if not invert:
+                    draw.line((0, 18, self._dev.width, 18), fill="white")
+        except Exception as e:
+            log.warning("OLED-fejl: %s", e)
+
+    def show(self, *lines, hold=None, invert=False):
+        """Vis op til 3 linjer. hold=sek. -> derefter hvilebilledet."""
+        with self._lock:
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            self._showing_idle = False
+            self._draw(lines, invert)
+            if hold:
+                self._timer = threading.Timer(hold, self.idle)
+                self._timer.daemon = True
+                self._timer.start()
+
+    def idle(self):
+        with self._lock:
+            self._timer = None
+            self._showing_idle = True
+            self._last_idle = self.idle_lines()
+            self._draw(self._last_idle, False)
+
+    def refresh_idle(self):
+        """Tegn hvilebilledet igen, hvis det er aendret (fx online/offline)."""
+        with self._lock:
+            if self._showing_idle and self.idle_lines() != self._last_idle:
+                self._last_idle = self.idle_lines()
+                self._draw(self._last_idle, False)
+
+    def clear(self):
+        with self._lock:
+            if self._timer:
+                self._timer.cancel()
+            if self._dev:
+                try:
+                    self._dev.clear()
+                except Exception:
+                    pass
 
 
 class SimulatedHardware:
@@ -216,7 +338,7 @@ class SimulatedHardware:
         except queue.Empty:
             return None
 
-    def read_pin(self, timeout):
+    def read_pin(self, timeout, on_change=None):
         print("SIMULERING: skriv PIN og tryk Enter", flush=True)
         try:
             return self._lines.get(timeout=timeout)
@@ -260,9 +382,11 @@ def make_client(client_id):
 class DoorLink:
     """MQTT-forbindelsen og laasen (LED'en) for een doer."""
 
-    def __init__(self, cfg, device_id, relay, check_only=False):
+    def __init__(self, cfg, device_id, relay, check_only=False, name=None, display=None):
         self.cfg = cfg
         self.device_id = device_id
+        self.name = name or device_id
+        self.display = display
         self.relay = relay
         self.check_only = check_only
         self.base = f'{cfg["mqtt"]["topic_prefix"]}/{device_id}'
@@ -322,6 +446,8 @@ class DoorLink:
                 seconds = int(data.get("open_seconds", 5))
                 log.info("[%s] Fjernaabning i %s s", self.device_id, seconds)
                 self.relay.open_for(seconds)
+                if self.display:
+                    self.display.show("ÅBNET AF SUPPORT", self.name, f"Åben i {seconds} s", hold=seconds)
             else:
                 log.warning("[%s] Ukendt kommando: %s", self.device_id, data.get("action"))
 
@@ -364,26 +490,43 @@ class DoorLink:
 # ---------------------------------------------------------------------------
 
 def door_list(cfg):
-    """[{"device_id", "key", "led_pin"}]. Uden "doors" = een doer (gammelt format)."""
+    """[{"device_id", "key", "led_pin", "name"}]. Uden "doors" = een doer (gammelt format)."""
     doors = cfg.get("doors") or [{"device_id": cfg["device_id"], "key": "A",
                                   "led_pin": cfg["hardware"]["relay_pin"]}]
     return [{"device_id": d["device_id"], "key": str(d["key"]).upper(),
-             "led_pin": int(d["led_pin"])} for d in doors]
+             "led_pin": int(d["led_pin"]), "name": d.get("name") or d["device_id"]}
+            for d in doors]
 
 
 class Controller:
-    def __init__(self, cfg, links, rfid, keypad, camera):
+    def __init__(self, cfg, links, rfid, keypad, camera, display=None):
         self.beh = cfg["behaviour"]
         self.links = links                       # key ("A"/"B") -> DoorLink
         self.default_key = next(iter(links))
         self.rfid, self.keypad, self.camera = rfid, keypad, camera
+        self.display = display or Display({})
+        self.display.idle_lines = self._idle_lines
         self._stop = threading.Event()
+
+    def _idle_lines(self):
+        offline = [l.name for l in self.links.values() if not l.connected.is_set()]
+        if offline:
+            return ("OFFLINE", "Ingen forbindelse", ", ".join(offline))
+        keys = "/".join(self.links)
+        return ("LockdIn", f"Tryk {keys}" if len(self.links) > 1 else "Klar", "og scan kort")
+
+    def _deny(self, link, reason):
+        log.info("[%s] AFVIST: %s", link.device_id, reason)
+        link.relay.blink(3)
+        self.display.show("ADGANG NÆGTET", link.name, REASON_TEXT.get(reason, reason or ""),
+                          hold=4, invert=True)
 
     def handle_card(self, link, card_uid):
         if not link.connected.is_set():
-            log.warning("[%s] Kort %s laest, men ingen forbindelse - afvist", link.device_id, card_uid)
-            link.relay.blink(3)
+            log.warning("[%s] Kort %s laest, men ingen forbindelse", link.device_id, card_uid)
+            self._deny(link, "offline")
             return
+        self.display.show(link.name, "Kig i kameraet", "Tjekker...")
         image = self.camera.capture_jpeg()
         if image and len(image) <= MAX_IMAGE_BYTES:
             reply = link.ask({"card_uid": card_uid, "method": "face_rfid",
@@ -394,23 +537,27 @@ class Controller:
         if reply and not reply["granted"] and reply.get("reason") in self.beh["pin_fallback_reasons"]:
             log.info("[%s] Ansigt afvist (%s) - beder om PIN", link.device_id, reply["reason"])
             link.relay.blink(2, on=0.4, off=0.2)     # "tast PIN"
-            pin = self.keypad.read_pin(self.beh["pin_timeout"])
+            why = REASON_TEXT.get(reply["reason"], reply["reason"])
+            show_pin = lambda n: self.display.show(link.name, why, "PIN: " + "*" * n + "  (#=OK)")
+            show_pin(0)
+            pin = self.keypad.read_pin(self.beh["pin_timeout"], on_change=show_pin)
             if pin is None:
                 log.info("[%s] Ingen PIN indtastet", link.device_id)
-                link.relay.blink(3)
+                self._deny(link, "no_pin_entered")
                 return
+            self.display.show(link.name, "Tjekker PIN...")
             reply = link.ask({"card_uid": card_uid, "method": "rfid_pin", "pin": pin})
 
         if reply is None:
-            log.warning("[%s] Intet svar inden for %s s - afvist",
-                        link.device_id, self.beh["response_timeout"])
-            link.relay.blink(3)
+            log.warning("[%s] Intet svar inden for %s s", link.device_id, self.beh["response_timeout"])
+            self._deny(link, "timeout")
         elif reply["granted"]:
-            log.info("[%s] AABEN for %s i %s s", link.device_id, reply.get("user"), reply.get("open_seconds"))
-            link.relay.open_for(int(reply.get("open_seconds") or 5))
+            seconds = int(reply.get("open_seconds") or 5)
+            log.info("[%s] AABEN for %s i %s s", link.device_id, reply.get("user"), seconds)
+            link.relay.open_for(seconds)
+            self.display.show("ADGANG GODKENDT", link.name, reply.get("user") or "", hold=seconds)
         else:
-            log.info("[%s] AFVIST: %s", link.device_id, reply.get("reason"))
-            link.relay.blink(3)
+            self._deny(link, reply.get("reason"))
 
     def run(self):
         for link in self.links.values():
@@ -418,6 +565,7 @@ class Controller:
         selected, selected_until = self.default_key, 0.0
         last_uid, last_at = None, 0.0
         select_timeout = self.beh.get("select_timeout", 10)
+        self.display.idle()
         while not self._stop.is_set():
             now = time.monotonic()
             key = self.keypad.poll_key()
@@ -425,8 +573,10 @@ class Controller:
                 selected, selected_until = key, now + select_timeout
                 log.info("Doer valgt: %s (%s)", key, self.links[key].device_id)
                 self.links[key].relay.blink(1)
+                self.display.show(f"{key}: {self.links[key].name}", "Scan kort", hold=select_timeout)
             elif selected != self.default_key and now > selected_until:
                 selected = self.default_key
+            self.display.refresh_idle()               # fx online -> offline
 
             uid = self.rfid.read_uid()
             if uid and (uid != last_uid or now - last_at > self.beh["card_cooldown"]):
@@ -437,17 +587,19 @@ class Controller:
                     self.handle_card(link, uid)
                 except Exception:
                     log.exception("Fejl ved behandling af kort")
+                    self.display.show("FEJL", link.name, "Prøv igen", hold=3)
                 selected = self.default_key       # valget gaelder et kort
                 last_at = time.monotonic()        # cooldown fra afsluttet forsoeg
             time.sleep(0.05)
 
     def stop(self, *_):
         self._stop.set()
+        self.display.clear()
         for link in self.links.values():
             link.stop()
 
 
-def build_links(cfg, simulate, check_only=False):
+def build_links(cfg, simulate, check_only=False, display=None):
     hw = cfg["hardware"]
     links = {}
     for d in door_list(cfg):
@@ -457,7 +609,8 @@ def build_links(cfg, simulate, check_only=False):
             relay = SimulatedRelay(d["device_id"])
         else:
             relay = Relay(d["led_pin"], hw.get("relay_active_high", True))
-        links[d["key"]] = DoorLink(cfg, d["device_id"], relay, check_only=check_only)
+        links[d["key"]] = DoorLink(cfg, d["device_id"], relay, check_only=check_only,
+                                   name=d["name"], display=display)
     return links
 
 
@@ -506,6 +659,7 @@ def main():
     p.add_argument("--config", default="/etc/lockdin/door.json")
     p.add_argument("--check", action="store_true", help="test forbindelsen og afslut")
     p.add_argument("--read-card", action="store_true", help="vis kort-UID'er og afslut med Ctrl+C")
+    p.add_argument("--display-test", action="store_true", help="vis testtekst paa OLED'en og afslut")
     p.add_argument("--sim-image", help="billedfil til simulering")
     a = p.parse_args()
 
@@ -515,6 +669,20 @@ def main():
 
     if a.check:
         sys.exit(check(cfg))
+    if a.display_test:
+        hw = dict(cfg["hardware"])
+        hw["display"] = dict(hw.get("display") or {}, enabled=True)
+        d = Display(hw)
+        if not d._dev:
+            sys.exit(1)
+        for lines, inv in ((("LockdIn", "Skærmtest", "æøå ÆØÅ 0123"), False),
+                           (("ADGANG GODKENDT", "Hoveddør", "Neas"), False),
+                           (("ADGANG NÆGTET", "Økonomi", "Ingen adgang"), True)):
+            d.show(*lines, invert=inv)
+            time.sleep(2)
+        d.clear()
+        print("OK: OLED virker")
+        sys.exit(0)
     if a.read_card:
         try:
             read_cards(cfg)
@@ -531,8 +699,9 @@ def main():
     else:
         rfid, keypad, camera = RfidReader(hw), Keypad(hw), Camera(hw)
 
-    links = build_links(cfg, simulate)
-    ctl = Controller(cfg, links, rfid, keypad, camera)
+    display = Display(hw)
+    links = build_links(cfg, simulate, display=display)
+    ctl = Controller(cfg, links, rfid, keypad, camera, display)
     signal.signal(signal.SIGTERM, lambda *_: (ctl.stop(), sys.exit(0)))
     try:
         ctl.run()

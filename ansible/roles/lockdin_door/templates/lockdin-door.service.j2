@@ -7,7 +7,7 @@ Wants=network-online.target
 [Service]
 User={{ door_user }}
 Group={{ door_user }}
-SupplementaryGroups=gpio spi video
+SupplementaryGroups=gpio spi i2c video
 # lgpio (bag RPi.GPIO/rpi-lgpio, som mfrc522 bruger) laver pipe-filer
 # (.lgd-nfy*) i arbejdsmappen. Med ProtectSystem=strict er / skrivebeskyttet,
 # saa giv den en skrivbar runtime-mappe - ellers crasher servicen ved start.
@@ -21,7 +21,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-# /dev/gpiochip*, /dev/spidev*, /dev/video* og /dev/media* skal kunne aabnes,
+# /dev/gpiochip*, /dev/spidev*, /dev/i2c-*, /dev/video* og /dev/media* skal kunne aabnes,
 # saa PrivateDevices maa IKKE slaas til.
 
 [Install]

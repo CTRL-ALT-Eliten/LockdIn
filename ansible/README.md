@@ -104,6 +104,12 @@ Låsene er illustreret med LED'er: grøn (GPIO23) = hoveddør, rød (GPIO24) = �
 - LED lyser konstant = åben, 2 lange blink = tast PIN, 3 hurtige blink = afvist.
 - Hver dør har sin egen MQTT-forbindelse, så serveren ser to selvstændige døre.
 
+OLED-skærmen (128×64, I2C) viser dørvalg, "Kig i kameraet", PIN-felt, ADGANG GODKENDT/NÆGTET
+med dør, navn og grund samt OFFLINE. Kobling: VCC → pin 17 (3.3V), GND → pin 9, SDA → pin 3,
+SCL → pin 5. Mangler eller fejler skærmen, kører døren videre uden. Test:
+`sudo -u lockdin LG_WD=/tmp /opt/lockdin-door/venv/bin/python /opt/lockdin-door/door.py --display-test`
+(stop servicen først). Ses intet: `i2cdetect -y 1` skal vise `3c`.
+
 Find UID'et på kort/brik, så det kan registreres på en bruger i admin-panelet:
 
 ```bash

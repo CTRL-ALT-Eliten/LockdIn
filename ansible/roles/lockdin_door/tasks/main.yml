@@ -34,7 +34,7 @@
     system: true
     create_home: false
     shell: /usr/sbin/nologin
-    groups: [gpio, spi, video]
+    groups: [gpio, spi, i2c, video]
     append: true
 
 - name: Mapper

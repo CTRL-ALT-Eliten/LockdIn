@@ -27,6 +27,12 @@
     "keypad_keys": door_keypad_keys,
     "camera_width": door_camera_width | int,
     "camera_height": door_camera_height | int,
-    "jpeg_quality": door_jpeg_quality | int
+    "jpeg_quality": door_jpeg_quality | int,
+    "display": {
+      "enabled": door_display_enabled | bool,
+      "driver": door_display_driver,
+      "address": door_display_i2c_address | int,
+      "rotate": door_display_rotate | int
+    }
   }
 } | to_nice_json }}

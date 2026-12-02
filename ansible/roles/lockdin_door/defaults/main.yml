@@ -46,6 +46,12 @@ door_keypad_keys:
   - ["4", "5", "6", "B"]
   - ["7", "8", "9", "C"]
   - ["*", "0", "#", "D"]
+# OLED-skaerm (4 ben = I2C: VCC->pin 17, GND->pin 9, SDA->pin 3, SCL->pin 5).
+# Fejler skaermen, koerer doeren videre uden. driver: ssd1306 eller sh1106.
+door_display_enabled: true
+door_display_driver: ssd1306
+door_display_i2c_address: 60     # 0x3C (nogle skaerme: 61 = 0x3D)
+door_display_rotate: 0           # 2 = vend 180 grader
 door_camera_width: 640
 door_camera_height: 480
 door_jpeg_quality: 80
@@ -66,5 +72,13 @@ door_apt_packages:
   - python3-rpi-lgpio
   - python3-spidev
   - mosquitto-clients
+  - python3-pil          # OLED (luma.oled)
+  - fonts-dejavu-core    # skrift med ae/oe/aa paa OLED
+  - i2c-tools            # i2cdetect til fejlsoegning
 door_pip_packages:
   - mfrc522==0.0.7
+  # OLED. --no-deps: pillow, RPi.GPIO og spidev kommer fra apt
+  - luma.oled==3.16.0
+  - luma.core==2.6.0
+  - smbus2==0.4.3
+  - cbor2==6.3.0

@@ -1,6 +1,6 @@
 # Pi 5 / Bookworm: config.txt ligger i /boot/firmware/. camera_auto_detect=1
 # er standard, men saettes eksplicit, saa playbooken dokumenterer kravet.
-- name: Aktivér SPI (RFID) og kamera i config.txt
+- name: Aktivér SPI (RFID), I2C (OLED) og kamera i config.txt
   ansible.builtin.lineinfile:
     path: "{{ door_boot_config }}"
     regexp: "^#?\\s*{{ item.key }}="
@@ -9,6 +9,7 @@
   loop:
     - { key: dtparam=spi, value: "on" }
     - { key: camera_auto_detect, value: "1" }
+    - { key: dtparam=i2c_arm, value: "on" }      # OLED
   register: door_boot_cfg
   when: not door_simulate
 
