@@ -1,5 +1,11 @@
 # --- Identitet / broker (saettes i inventory) -----------------------------
 door_device_id: "{{ inventory_hostname }}"
+# Doere paa denne Pi: tast (A-D) paa numpad vaelger doeren, led_pin = laasen/LED'en.
+# Standard: een doer = inventory-navnet. Flere doere paa een Pi: se host_vars.
+door_doors:
+  - device_id: "{{ door_device_id }}"
+    key: A
+    led_pin: "{{ door_relay_pin }}"
 # mqtt_host, mqtt_port, mqtt_username, mqtt_password: se inventory/
 mqtt_topic_prefix: iot/door
 mqtt_keepalive: 30
@@ -16,6 +22,7 @@ door_boot_config: /boot/firmware/config.txt   # Bookworm/Pi 5. Aeldre OS: /boot/
 door_response_timeout: 10        # sek. uden svar -> afvis (fail closed)
 door_pin_timeout: 15             # sek. til at taste PIN, afsluttes med '#'
 door_card_cooldown: 3            # sek. foer samme kort laeses igen
+door_select_timeout: 10          # sek. et A/B-valg gaelder, foer der skiftes tilbage til foerste doer
 # Svar fra serveren, hvor doeren tilbyder PIN i stedet for ansigt
 door_pin_fallback_reasons:
   - face_opt_out

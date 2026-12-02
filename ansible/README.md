@@ -88,11 +88,31 @@ ssh <pi> sudo journalctl -u lockdin-door -f
    og sender `method: rfid_pin`.
 4. Er svaret `granted: true`, aktiveres relæet i `open_seconds`.
    Hvis der ikke kommer et svar inden for 10 s, er det en afvisning.
-5. `command` → `open` åbner (fjernsupport), `enroll_face` tager et billede og sender `enroll`.
+5. `command` → `open` åbner (fjernsupport). Ansigter tilmeldes kun via admin-panelet.
 6. `status` sendes retained med `{"online": true}`. LWT er `{"online": false}`.
 
 `clean_session=True` er valgt med vilje: et `open`, der blev sendt, mens døren var
 offline, skal ikke leveres og åbne døren timer senere.
+
+## PoC: to døre på én Pi (A/B + LED)
+
+I demoen betjener én Pi begge døre (`door_doors` i `host_vars/door-hoveddoer/vars.yml`).
+Låsene er illustreret med LED'er: grøn (GPIO23) = hoveddør, rød (GPIO24) = økonomi.
+
+- Tast **A** eller **B** på numpad'en (LED'en blinker 1 gang), og hold kortet op inden for 10 s.
+  Uden valg bruges hoveddøren (A).
+- LED lyser konstant = åben, 2 lange blink = tast PIN, 3 hurtige blink = afvist.
+- Hver dør har sin egen MQTT-forbindelse, så serveren ser to selvstændige døre.
+
+Find UID'et på kort/brik, så det kan registreres på en bruger i admin-panelet:
+
+```bash
+sudo systemctl stop lockdin-door
+sudo -u lockdin LG_WD=/tmp /opt/lockdin-door/venv/bin/python /opt/lockdin-door/door.py --read-card
+sudo systemctl start lockdin-door
+```
+
+Demo: kortet = receptionist (hoveddør), brikken = økonomimedarbejder (hoveddør + økonomi).
 
 ## Test uden hardware
 

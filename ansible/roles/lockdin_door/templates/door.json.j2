@@ -1,5 +1,6 @@
 {{ {
   "device_id": door_device_id,
+  "doors": door_doors,
   "mqtt": {
     "host": mqtt_host,
     "port": mqtt_port | int,
@@ -13,6 +14,7 @@
     "response_timeout": door_response_timeout,
     "pin_timeout": door_pin_timeout,
     "card_cooldown": door_card_cooldown,
+    "select_timeout": door_select_timeout,
     "pin_fallback_reasons": door_pin_fallback_reasons
   },
   "hardware": {

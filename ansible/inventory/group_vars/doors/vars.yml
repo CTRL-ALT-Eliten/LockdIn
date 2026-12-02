@@ -10,3 +10,7 @@ mqtt_password: "{{ vault_mqtt_password }}"
 # Overskriv dem her for alle doere, eller i host_vars for en enkelt doer.
 # door_simulate: true        # koer uden hardware (tastatur + billedfil)
 # door_relay_pin: 17
+
+# Numpad som koblet i PoC'en (ben 1-4 = kolonner, ben 5-8 = raekker)
+door_keypad_rows: [5, 6, 13, 19]
+door_keypad_cols: [26, 16, 20, 21]
