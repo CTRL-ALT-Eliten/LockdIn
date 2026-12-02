@@ -99,8 +99,12 @@ class RfidReader:
         from mfrc522 import MFRC522   # bruger RPi.GPIO -> python3-rpi-lgpio paa Pi 5
         self._r = MFRC522(pin_rst=hw["rfid_rst_pin_board"])
         version = self._r.Read_MFRC522(0x37)
-        if version not in (0x88, 0x90, 0x91, 0x92, 0xB2):
-            log.warning("RC522 svarer ikke rigtigt (VersionReg=0x%02X) - tjek ledninger/lodning", version)
+        # Aegte NXP = 0x91/0x92, kloner fx 0x18/0x88/0xB2. 0x00/0xFF = MISO
+        # flyder, dvs. chippen svarer ikke (typisk en loes MISO-ledning).
+        if version in (0x00, 0xFF):
+            log.warning("RC522 svarer ikke (VersionReg=0x%02X) - tjek MISO/SDA-ledninger", version)
+        else:
+            log.info("RC522 fundet (VersionReg=0x%02X)", version)
 
     def read_uid(self):
         """Ikke-blokerende. None hvis intet kort."""
