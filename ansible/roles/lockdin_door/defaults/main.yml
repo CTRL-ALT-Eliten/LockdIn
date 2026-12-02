@@ -26,8 +26,11 @@ door_pin_fallback_reasons:
 
 # --- Hardware (BCM-numre, undtagen RFID RST) -----------------------------------
 door_simulate: false
+# I PoC'en illustreres laasen af en LED (GPIO -> modstand ~330 ohm -> LED -> GND):
+# taendt = aaben. En LED direkte paa GPIO er active-high.
+# Med et rigtigt relae-modul: ofte active-low -> saet door_relay_active_high: false.
 door_relay_pin: 17
-door_relay_active_high: true     # false hvis relae-modulet er "active low"
+door_relay_active_high: true
 door_rfid_rst_pin_board: 22      # mfrc522-biblioteket bruger BOARD-nummer til RST
 door_keypad_rows: [5, 6, 13, 19]
 door_keypad_cols: [12, 16, 20, 21]

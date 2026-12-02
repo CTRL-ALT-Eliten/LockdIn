@@ -8,6 +8,12 @@ Wants=network-online.target
 User={{ door_user }}
 Group={{ door_user }}
 SupplementaryGroups=gpio spi video
+# lgpio (bag RPi.GPIO/rpi-lgpio, som mfrc522 bruger) laver pipe-filer
+# (.lgd-nfy*) i arbejdsmappen. Med ProtectSystem=strict er / skrivebeskyttet,
+# saa giv den en skrivbar runtime-mappe - ellers crasher servicen ved start.
+RuntimeDirectory=lockdin-door
+WorkingDirectory=/run/lockdin-door
+Environment=LG_WD=/run/lockdin-door
 ExecStart={{ door_venv }}/bin/python {{ door_app_dir }}/door.py --config {{ door_conf_dir }}/door.json
 Restart=always
 RestartSec=5
