@@ -11,6 +11,7 @@ mqtt_password: "{{ vault_mqtt_password }}"
 # door_simulate: true        # koer uden hardware (tastatur + billedfil)
 # door_relay_pin: 17
 
-# Numpad som koblet i PoC'en (ben 1-4 = kolonner, ben 5-8 = raekker)
-door_keypad_rows: [5, 6, 13, 19]
-door_keypad_cols: [26, 16, 20, 21]
+# Numpad som koblet i PoC'en. Testet: ben 1-4 (GPIO26,16,20,21) er RAEKKER
+# og ben 5-8 (GPIO5,6,13,19) er KOLONNER - ombyttet gav et spejlet tastatur.
+door_keypad_rows: [26, 16, 20, 21]
+door_keypad_cols: [5, 6, 13, 19]
